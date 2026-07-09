@@ -8,13 +8,13 @@
 
 ---
 
-## Project Overview
+# Project Overview
 
-This project implements a **parameterized AMBA AXI4-Lite Multi-Peripheral Slave** using **Verilog HDL**.
+This project presents the design and functional verification of a **parameterized AMBA AXI4-Lite Multi-Peripheral Slave** implemented using **Verilog HDL**.
 
-The design provides a protocol-compliant AXI4-Lite slave capable of communicating with multiple memory-mapped peripherals through dedicated read and write controllers.
+The design provides a protocol-compliant AXI4-Lite slave interface capable of communicating with multiple memory-mapped peripherals through dedicated read and write controllers. A modular RTL architecture has been adopted to improve scalability, maintainability, and ease of integration into larger System-on-Chip (SoC) designs.
 
-The architecture includes:
+The implemented subsystem integrates:
 
 - AXI Write Controller
 - AXI Read Controller
@@ -26,28 +26,30 @@ The architecture includes:
 - UART
 - AXI-Lite Wrapper
 
-The complete design was functionally verified using a **self-checking Verilog testbench** and **EPWave waveform analysis**.
+The complete design has been functionally verified using a **self-checking Verilog testbench** and **EPWave simulation**, demonstrating successful read and write operations across all peripherals.
 
 ---
 
-# Features
+# Key Features
 
-- AMBA AXI4-Lite Protocol
+- AMBA AXI4-Lite Protocol Compliant
 - Independent Read & Write Channels
-- Memory-Mapped Peripheral Interface
-- Address Decoder
+- Memory-Mapped Peripheral Architecture
+- Dedicated Address Decoder
 - Modular RTL Design
-- Self-Checking Testbench
-- Functional Verification
-- Easily Extendable for SoC Integration
+- Parameterized Implementation
+- Self-Checking Verification Environment
+- Easily Extendable for Future SoC Integration
 
 ---
 
-# Architecture Overview
+# System Architecture
 
 <p align="center">
 <img src="diagrams/architecture_overview.jpeg" width="900">
 </p>
+
+The architecture consists of dedicated AXI read and write controllers connected to an Address Decoder and a Peripheral Subsystem integrating RAM, GPIO, Timer, and UART modules.
 
 ---
 
@@ -57,6 +59,8 @@ The complete design was functionally verified using a **self-checking Verilog te
 <img src="diagrams/block_diagram.jpeg" width="900">
 </p>
 
+The block diagram illustrates the interaction between the AXI master, AXI-Lite Wrapper, Address Decoder, and all memory-mapped peripherals.
+
 ---
 
 # Data Flow
@@ -65,16 +69,18 @@ The complete design was functionally verified using a **self-checking Verilog te
 <img src="diagrams/dataflow_diagram.jpeg" width="900">
 </p>
 
+The data flow diagram shows the complete sequence of read and write transactions from the AXI master to the selected peripheral and back.
+
 ---
 
-# Address Map
+# Memory Map
 
 | Peripheral | Base Address | End Address |
-| ---------- | -----------: | ----------: |
-| RAM        |  0x0000_0000 | 0x0000_0FFF |
-| GPIO       |  0x0000_1000 | 0x0000_1FFF |
-| TIMER      |  0x0000_2000 | 0x0000_2FFF |
-| UART       |  0x0000_3000 | 0x0000_3FFF |
+|------------|-------------:|------------:|
+| RAM | 0x0000_0000 | 0x0000_0FFF |
+| GPIO | 0x0000_1000 | 0x0000_1FFF |
+| TIMER | 0x0000_2000 | 0x0000_2FFF |
+| UART | 0x0000_3000 | 0x0000_3FFF |
 
 ---
 
@@ -92,49 +98,96 @@ waveforms/
 
 # Functional Verification
 
-The design has been verified using a self-checking testbench.
+The complete RTL design was verified using a **self-checking Verilog testbench**. The verification environment exercised write and read transactions for every implemented peripheral while monitoring AXI handshakes and returned data.
 
-### Test Cases
+## Verification Test Cases
 
-| Test             | Status  |
-| ---------------- | ------- |
-| RAM Read/Write   | ✅ PASS |
-| GPIO Read/Write  | ✅ PASS |
-| Timer Read/Write | ✅ PASS |
-| UART Read/Write  | ✅ PASS |
+| Test ID | Description | Expected Result | Status |
+|---------|-------------|----------------|--------|
+| TC-01 | RAM Write Operation | Data written successfully | ✅ PASS |
+| TC-02 | RAM Read Operation | Correct data returned | ✅ PASS |
+| TC-03 | GPIO Write Operation | GPIO register updated | ✅ PASS |
+| TC-04 | GPIO Read Operation | GPIO data read correctly | ✅ PASS |
+| TC-05 | Timer Write Operation | Timer register updated | ✅ PASS |
+| TC-06 | Timer Read Operation | Timer value returned correctly | ✅ PASS |
+| TC-07 | UART Write Operation | UART register updated | ✅ PASS |
+| TC-08 | UART Read Operation | UART data returned correctly | ✅ PASS |
 
 ---
 
-# Simulation Waveform
+# Simulation Results
 
-The waveform below demonstrates successful AXI4-Lite write and read transactions across all implemented peripherals.
+## GPIO Verification
 
 <p align="center">
 <img src="waveforms/waveform_gpio.jpeg" width="950">
-  
-<img src="waveforms/waveform_ram.jpeg" width="950">
-
-<img src="waveforms/waveform_timer.jpeg" width="950">
-
-<img src="waveforms/waveform_uart.jpeg" width="950">
-
-<img src="waveforms/simulation_summary.jpeg" width="950">
-
-  
 </p>
+
+The GPIO waveform verifies successful AXI write and read transactions to the GPIO peripheral.
+
+---
+
+## RAM Verification
+
+<p align="center">
+<img src="waveforms/waveform_ram.jpeg" width="950">
+</p>
+
+The RAM waveform demonstrates correct memory write and read operations using the AXI4-Lite interface.
+
+---
+
+## Timer Verification
+
+<p align="center">
+<img src="waveforms/waveform_timer.jpeg" width="950">
+</p>
+
+The Timer waveform confirms successful register access and counter operation through AXI transactions.
+
+---
+
+## UART Verification
+
+<p align="center">
+<img src="waveforms/waveform_uart.jpeg" width="950">
+</p>
+
+The UART waveform verifies proper communication with the UART registers via memory-mapped AXI transactions.
+
+---
+
+## Overall Simulation Summary
+
+<p align="center">
+<img src="waveforms/simulation_summary.jpeg" width="950">
+</p>
+
+The overall simulation confirms protocol-compliant AXI4-Lite operation across all implemented peripherals.
 
 ---
 
 # Verification Summary
 
-| Result | Count |
-| ------ | ----: |
-| PASS   |     4 |
-| FAIL   |     0 |
+| Verification Item | Result |
+|-------------------|--------|
+| RAM Verification | ✅ PASS |
+| GPIO Verification | ✅ PASS |
+| Timer Verification | ✅ PASS |
+| UART Verification | ✅ PASS |
+| Overall Functional Verification | ✅ PASS |
+
+### Simulation Statistics
+
+| Metric | Value |
+|---------|------:|
+| Total Test Cases | 8 |
+| Passed | 8 |
+| Failed | 0 |
 
 ---
 
-# Tools Used
+# Development Tools
 
 - Verilog HDL
 - EDA Playground
@@ -144,16 +197,16 @@ The waveform below demonstrates successful AXI4-Lite write and read transactions
 
 ---
 
-# Future Improvements
+# Future Enhancements
 
-- Tiny SoC Integration
+- Tiny SoC Integration (RVCore-32 + AXI4-Lite)
 - AXI4-Lite Bus Interconnect
 - Interrupt Controller
 - DMA Controller
 - SPI Peripheral
 - I²C Peripheral
 - PWM Peripheral
-- UVM Verification
+- UVM-Based Verification
 - FPGA Implementation
 
 ---
@@ -161,10 +214,12 @@ The waveform below demonstrates successful AXI4-Lite write and read transactions
 # Repository Contents
 
 - RTL Source Code
-- Testbench
-- Project Report
-- Architecture Diagrams
-- Functional Waveforms
+- Self-Checking Testbench
+- Project Documentation
+- System Architecture
+- Block Diagram
+- Data Flow Diagram
+- EPWave Verification Results
 
 ---
 
@@ -172,16 +227,18 @@ The waveform below demonstrates successful AXI4-Lite write and read transactions
 
 **Shanmukh Patnala**
 
-Electronics & Communication Engineering
+Electronics and Communication Engineering
 
-Interested in:
+**Areas of Interest**
 
 - RTL Design
 - Digital Design
-- ASIC Design
 - FPGA Design
+- ASIC Design
 - Functional Verification
+- AMBA Bus Architectures
+- System-on-Chip (SoC) Design
 
 ---
 
-⭐ If you found this project useful, consider giving it a **Star**.
+If you found this project useful, consider giving it a ⭐ Star.
