@@ -1,0 +1,173 @@
+//////////////////////////////////////////////////////////////////////////////////
+// Project : AXI4-Lite Multi Peripheral Slave
+// Module  : peripheral_subsystem
+// Author  : Shanmukh Patnala
+//
+// Description:
+// Decodes AXI4-Lite addresses into peripheral select signals.
+// Only one peripheral is selected at a time.
+// Generates an address error for invalid address regions.
+//////////////////////////////////////////////////////////////////////////////////
+
+
+`timescale 1ns/1ps
+
+`include "axi_pkg.vh"
+
+module peripheral_subsystem
+(
+    input  wire         clk,
+    input  wire         resetn,
+
+    input  wire         write_enable,
+    input  wire         read_enable,
+
+    input  wire [31:0]  address,
+    input  wire [31:0]  write_data,
+
+    output reg  [31:0]  read_data,
+
+    output wire         addr_error
+);
+
+//////////////////////////////////////////////////////////////
+// Address Decoder
+//////////////////////////////////////////////////////////////
+
+wire sel_ram;
+wire sel_gpio;
+wire sel_timer;
+wire sel_uart;
+
+axi_address_decoder decoder
+(
+    .addr(address),
+    .valid(write_enable | read_enable),
+
+    .sel_ram(sel_ram),
+    .sel_gpio(sel_gpio),
+    .sel_timer(sel_timer),
+    .sel_uart(sel_uart),
+
+    .addr_error(addr_error)
+);
+
+//////////////////////////////////////////////////////////////
+// Peripheral Read Data
+//////////////////////////////////////////////////////////////
+
+wire [31:0] ram_rdata;
+wire [31:0] gpio_rdata;
+wire [31:0] timer_rdata;
+wire [31:0] uart_rdata;
+
+//////////////////////////////////////////////////////////////
+// Peripheral Instances
+//////////////////////////////////////////////////////////////
+
+axi_ram ram
+(
+    .clk(clk),
+    .resetn(resetn),
+
+    .write_enable(write_enable & sel_ram),
+    .read_enable(read_enable & sel_ram),
+
+    .address(address[9:2]),
+    .write_data(write_data),
+
+    .read_data(ram_rdata)
+);
+
+axi_gpio gpio
+(
+    .clk(clk),
+    .resetn(resetn),
+
+    .write_enable(write_enable & sel_gpio),
+    .read_enable(read_enable & sel_gpio),
+
+    .address(address[3:2]),
+    .write_data(write_data),
+
+    .read_data(gpio_rdata),
+
+    .gpio_out(),
+    .gpio_dir()
+);
+
+axi_timer timer
+(
+    .clk(clk),
+    .resetn(resetn),
+
+    .write_enable(write_enable & sel_timer),
+    .read_enable(read_enable & sel_timer),
+
+    .address(address[3:2]),
+    .write_data(write_data),
+
+    .read_data(timer_rdata)
+);
+
+axi_uart uart
+(
+    .clk(clk),
+    .resetn(resetn),
+
+    .write_enable(write_enable & sel_uart),
+    .read_enable(read_enable & sel_uart),
+
+    .address(address[3:2]),
+    .write_data(write_data),
+
+    .read_data(uart_rdata)
+);
+
+//////////////////////////////////////////////////////////////
+// Latch Read Selection
+//////////////////////////////////////////////////////////////
+
+reg [3:0] read_sel;
+
+always @(posedge clk or negedge resetn)
+begin
+    if(!resetn)
+        read_sel <= 4'b0000;
+    else if(read_enable)
+        read_sel <= {sel_uart, sel_timer, sel_gpio, sel_ram};
+end
+
+//////////////////////////////////////////////////////////////
+// Read Data Multiplexer
+//////////////////////////////////////////////////////////////
+
+always @(*)
+begin
+
+    case (read_sel)
+
+        4'b0001:
+            read_data = ram_rdata;
+
+        4'b0010:
+            read_data = gpio_rdata;
+
+        4'b0100:
+            read_data = timer_rdata;
+
+        4'b1000:
+            read_data = uart_rdata;
+
+        default:
+            read_data = 32'h00000000;
+
+    endcase
+
+end
+  
+endmodule
+
+`timescale 1ns/1ps
+`include "axi_pkg.vh"
+

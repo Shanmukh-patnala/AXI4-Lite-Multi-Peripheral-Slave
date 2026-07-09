@@ -1,0 +1,219 @@
+//////////////////////////////////////////////////////////////////////////////////
+// Project : AXI4-Lite Multi Peripheral Slave
+// Module  : axi_lite_wrapper
+// Author  : Shanmukh Patnala
+//
+// Description:
+// Top-level AXI4-Lite Slave Wrapper.
+// Integrates:
+//  - AXI Write Controller
+//  - AXI Read Controller
+//  - Address Decoder
+//  - Peripheral Subsystem
+//////////////////////////////////////////////////////////////////////////////////
+
+module axi_lite_wrapper
+(
+    ////////////////////////////////////////////////////////////
+    // Global
+    ////////////////////////////////////////////////////////////
+
+    input  wire clk,
+    input  wire resetn,
+
+    ////////////////////////////////////////////////////////////
+    // AXI Write Address Channel
+    ////////////////////////////////////////////////////////////
+
+    input  wire [`ADDR_WIDTH-1:0] AWADDR,
+    input  wire AWVALID,
+    output wire AWREADY,
+
+    ////////////////////////////////////////////////////////////
+    // AXI Write Data Channel
+    ////////////////////////////////////////////////////////////
+
+    input  wire [`DATA_WIDTH-1:0] WDATA,
+    input  wire [`STRB_WIDTH-1:0] WSTRB,
+    input  wire WVALID,
+    output wire WREADY,
+
+    ////////////////////////////////////////////////////////////
+    // AXI Write Response Channel
+    ////////////////////////////////////////////////////////////
+
+    output wire [1:0] BRESP,
+    output wire BVALID,
+    input  wire BREADY,
+
+    ////////////////////////////////////////////////////////////
+    // AXI Read Address Channel
+    ////////////////////////////////////////////////////////////
+
+    input  wire [`ADDR_WIDTH-1:0] ARADDR,
+    input  wire ARVALID,
+    output wire ARREADY,
+
+    ////////////////////////////////////////////////////////////
+    // AXI Read Data Channel
+    ////////////////////////////////////////////////////////////
+
+    output wire [`DATA_WIDTH-1:0] RDATA,
+    output wire [1:0] RRESP,
+    output wire RVALID,
+    input  wire RREADY
+);
+  
+//////////////////////////////////////////////////////////////
+// Internal Write Bus
+//////////////////////////////////////////////////////////////
+
+wire                      write_accept;
+wire [`ADDR_WIDTH-1:0]    write_addr;
+wire [`DATA_WIDTH-1:0]    write_data;
+wire [`STRB_WIDTH-1:0]    write_strb;
+
+//////////////////////////////////////////////////////////////
+// Internal Read Bus
+//////////////////////////////////////////////////////////////
+
+wire                      read_accept;
+wire [`ADDR_WIDTH-1:0]    read_addr;
+
+//////////////////////////////////////////////////////////////
+// Peripheral Interface
+//////////////////////////////////////////////////////////////
+
+wire [`DATA_WIDTH-1:0] peripheral_read_data;
+wire                   addr_error;
+  
+//////////////////////////////////////////////////////////////
+// AXI Read Controller
+//////////////////////////////////////////////////////////////
+
+axi_read_controller u_axi_read_controller
+(
+    //----------------------------------------------------------
+    // Global
+    //----------------------------------------------------------
+
+    .clk          (clk),
+    .resetn       (resetn),
+
+    //----------------------------------------------------------
+    // AXI Read Address Channel
+    //----------------------------------------------------------
+
+    .ARADDR       (ARADDR),
+    .ARVALID      (ARVALID),
+    .ARREADY      (ARREADY),
+
+    //----------------------------------------------------------
+    // Peripheral Read Data
+    //----------------------------------------------------------
+
+    .read_data_in (peripheral_read_data),
+
+    //----------------------------------------------------------
+    // AXI Read Data Channel
+    //----------------------------------------------------------
+
+    .RDATA        (RDATA),
+    .RRESP        (RRESP),
+    .RVALID       (RVALID),
+    .RREADY       (RREADY),
+
+    //----------------------------------------------------------
+    // Outputs Toward Wrapper
+    //----------------------------------------------------------
+
+    .read_accept  (read_accept),
+    .read_addr    (read_addr)
+);
+//////////////////////////////////////////////////////////////
+// Common Internal Bus
+//////////////////////////////////////////////////////////////
+
+wire [`ADDR_WIDTH-1:0] bus_addr;
+wire [`DATA_WIDTH-1:0] bus_wdata;
+
+//////////////////////////////////////////////////////////////
+// Bus Selection
+//////////////////////////////////////////////////////////////
+
+assign bus_addr  = write_accept ? write_addr : read_addr;
+
+assign bus_wdata = write_data;
+
+//////////////////////////////////////////////////////////////
+// AXI Write Controller
+//////////////////////////////////////////////////////////////
+
+axi_write_controller u_axi_write_controller
+(
+    //----------------------------------------------------------
+    // Global
+    //----------------------------------------------------------
+
+    .clk          (clk),
+    .resetn       (resetn),
+
+    //----------------------------------------------------------
+    // AXI Write Address Channel
+    //----------------------------------------------------------
+
+    .AWADDR       (AWADDR),
+    .AWVALID      (AWVALID),
+    .AWREADY      (AWREADY),
+
+    //----------------------------------------------------------
+    // AXI Write Data Channel
+    //----------------------------------------------------------
+
+    .WDATA        (WDATA),
+    .WSTRB        (WSTRB),
+    .WVALID       (WVALID),
+    .WREADY       (WREADY),
+
+    //----------------------------------------------------------
+    // AXI Write Response Channel
+    //----------------------------------------------------------
+
+    .BRESP        (BRESP),
+    .BVALID       (BVALID),
+    .BREADY       (BREADY),
+
+    //----------------------------------------------------------
+    // Outputs Toward Wrapper
+    //----------------------------------------------------------
+
+    .write_accept (write_accept),
+    .write_addr   (write_addr),
+    .write_data   (write_data),
+    .write_strb   (write_strb)
+);
+  
+
+ 
+//////////////////////////////////////////////////////////////
+// Peripheral Subsystem
+//////////////////////////////////////////////////////////////
+
+peripheral_subsystem u_peripheral_subsystem
+(
+    .clk          (clk),
+    .resetn       (resetn),
+
+    .write_enable (write_accept),
+    .read_enable  (read_accept),
+
+    .address      (bus_addr),
+    .write_data   (bus_wdata),
+
+    .read_data    (peripheral_read_data),
+
+    .addr_error   (addr_error)
+);
+  
+  
+endmodule  

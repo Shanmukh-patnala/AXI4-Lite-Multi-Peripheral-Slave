@@ -1,0 +1,102 @@
+//////////////////////////////////////////////////////////////////////////////////
+// Project : AXI4-Lite Peripheral Subsystem
+// Module  : axi_gpio
+//////////////////////////////////////////////////////////////////////////////////
+
+`include "axi_pkg.vh"
+
+module axi_gpio
+#(
+    parameter DATA_WIDTH = `DATA_WIDTH
+)
+(
+    ////////////////////////////////////////////////////////////
+    // Inputs
+    ////////////////////////////////////////////////////////////
+
+    input  wire                   clk,
+    input  wire                   resetn,
+
+    input  wire                   write_enable,
+    input  wire                   read_enable,
+
+    input  wire [1:0]             address,
+    input  wire [DATA_WIDTH-1:0]  write_data,
+
+    ////////////////////////////////////////////////////////////
+    // Outputs
+    ////////////////////////////////////////////////////////////
+
+    output reg  [DATA_WIDTH-1:0]  read_data,
+
+    output reg  [DATA_WIDTH-1:0]  gpio_out,
+    output reg  [DATA_WIDTH-1:0]  gpio_dir
+);
+
+//////////////////////////////////////////////////////////////
+// Sequential Logic
+//////////////////////////////////////////////////////////////
+
+always @(posedge clk or negedge resetn)
+begin
+
+    if(!resetn)
+    begin
+        gpio_out  <= {DATA_WIDTH{1'b0}};
+        gpio_dir  <= {DATA_WIDTH{1'b0}};
+        read_data <= {DATA_WIDTH{1'b0}};
+    end
+
+    else
+    begin
+
+        //------------------------------------------------------
+        // Write Registers
+        //------------------------------------------------------
+
+        if(write_enable)
+        begin
+
+            case(address)
+
+                `GPIO_DATA:
+                    gpio_out <= write_data;
+
+                `GPIO_DIR:
+                    gpio_dir <= write_data;
+
+                default:
+                    ;
+
+            endcase
+
+        end
+
+        //------------------------------------------------------
+        // Read Registers
+        //------------------------------------------------------
+
+        if(read_enable)
+        begin
+
+            case(address)
+
+                `GPIO_DATA:
+                    read_data <= gpio_out;
+
+                `GPIO_DIR:
+                    read_data <= gpio_dir;
+
+                default:
+                    read_data <= {DATA_WIDTH{1'b0}};
+
+            endcase
+
+        end
+
+    end
+
+end
+
+endmodule
+

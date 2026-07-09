@@ -1,0 +1,93 @@
+//////////////////////////////////////////////////////////////////////////////////
+// Project : AXI4-Lite Peripheral Subsystem
+// Module  : axi_ram
+//////////////////////////////////////////////////////////////////////////////////
+
+
+`timescale 1ns/1ps
+
+`include "axi_pkg.vh"
+
+module axi_ram
+#(
+    parameter DATA_WIDTH = `DATA_WIDTH,
+    parameter ADDR_WIDTH = 8,
+    parameter DEPTH      = 256
+)
+(
+    ////////////////////////////////////////////////////////////
+    // Inputs
+    ////////////////////////////////////////////////////////////
+
+    input  wire                     clk,
+    input  wire                     resetn,
+
+    input  wire                     write_enable,
+    input  wire                     read_enable,
+
+    input  wire [ADDR_WIDTH-1:0]    address,
+    input  wire [DATA_WIDTH-1:0]    write_data,
+
+    ////////////////////////////////////////////////////////////
+    // Outputs
+    ////////////////////////////////////////////////////////////
+
+    output reg  [DATA_WIDTH-1:0]    read_data
+);
+
+//////////////////////////////////////////////////////////////
+// Memory Declaration
+//////////////////////////////////////////////////////////////
+
+reg [DATA_WIDTH-1:0] memory [0:DEPTH-1];
+
+integer i;
+
+//////////////////////////////////////////////////////////////
+// Optional Memory Initialization (Simulation Only)
+//////////////////////////////////////////////////////////////
+
+initial
+begin
+    for(i = 0; i < DEPTH; i = i + 1)
+        memory[i] = {DATA_WIDTH{1'b0}};
+end
+
+//////////////////////////////////////////////////////////////
+// Sequential Logic
+//////////////////////////////////////////////////////////////
+
+always @(posedge clk or negedge resetn)
+begin
+
+    if(!resetn)
+    begin
+        //------------------------------------------------------
+        // Reset only output register
+        //------------------------------------------------------
+
+        read_data <= {DATA_WIDTH{1'b0}};
+    end
+
+    else
+    begin
+
+        //------------------------------------------------------
+        // Write
+        //------------------------------------------------------
+
+        if(write_enable)
+            memory[address] <= write_data;
+
+        //------------------------------------------------------
+        // Read
+        //------------------------------------------------------
+
+        if(read_enable)
+            read_data <= memory[address];
+
+    end
+
+end
+
+endmodule

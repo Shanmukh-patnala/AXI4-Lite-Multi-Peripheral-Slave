@@ -1,0 +1,462 @@
+`timescale 1ns/1ps
+`include "axi_pkg.vh"
+
+//////////////////////////////////////////////////////////////////////////////////
+// Project : AXI4-Lite Multi Peripheral Slave
+// Module  : axi_write_controller
+// Author  : Shanmukh Patnala
+//
+// Description:
+// Handles AXI4-Lite Write Address, Write Data and Write Response channels.
+// Address and Data channels are accepted independently.
+// Generates a one-cycle write_accept pulse after both channels are received.
+//////////////////////////////////////////////////////////////////////////////////
+
+module axi_write_controller
+(
+    ////////////////////////////////////////////////////////////
+    // Global
+    ////////////////////////////////////////////////////////////
+
+    input  wire                     clk,
+    input  wire                     resetn,
+
+    ////////////////////////////////////////////////////////////
+    // AXI Write Address Channel
+    ////////////////////////////////////////////////////////////
+
+    input  wire [`ADDR_WIDTH-1:0]   AWADDR,
+    input  wire                     AWVALID,
+    output reg                      AWREADY,
+
+    ////////////////////////////////////////////////////////////
+    // AXI Write Data Channel
+    ////////////////////////////////////////////////////////////
+
+    input  wire [`DATA_WIDTH-1:0]   WDATA,
+    input  wire [`STRB_WIDTH-1:0]   WSTRB,
+    input  wire                     WVALID,
+    output reg                      WREADY,
+
+    ////////////////////////////////////////////////////////////
+    // AXI Write Response Channel
+    ////////////////////////////////////////////////////////////
+
+    output reg [1:0]                BRESP,
+    output reg                      BVALID,
+    input  wire                     BREADY,
+
+    ////////////////////////////////////////////////////////////
+    // Outputs toward Wrapper
+    ////////////////////////////////////////////////////////////
+
+    output reg                      write_accept,
+    output reg [`ADDR_WIDTH-1:0]    write_addr,
+    output reg [`DATA_WIDTH-1:0]    write_data,
+    output reg [`STRB_WIDTH-1:0]    write_strb
+);
+
+//////////////////////////////////////////////////////////////
+// Internal Buffers
+//////////////////////////////////////////////////////////////
+
+reg [`ADDR_WIDTH-1:0] addr_buffer;
+reg [`DATA_WIDTH-1:0] data_buffer;
+reg [`STRB_WIDTH-1:0] strb_buffer;
+
+//////////////////////////////////////////////////////////////
+// Transaction Flags
+//////////////////////////////////////////////////////////////
+
+reg addr_done;
+reg data_done;
+reg resp_pending;
+//////////////////////////////////////////////////////////////
+// Sequential Controller
+//////////////////////////////////////////////////////////////
+
+always @(posedge clk or negedge resetn)
+begin
+
+    if(!resetn)
+    begin
+
+        //------------------------------------------------------
+        // AXI Outputs
+        //------------------------------------------------------
+
+        AWREADY <= 1'b1;
+        WREADY  <= 1'b1;
+
+        BVALID  <= 1'b0;
+        BRESP   <= `AXI_OKAY;
+
+        write_accept <= 1'b0;
+
+        //------------------------------------------------------
+        // Internal Flags
+        //------------------------------------------------------
+
+        addr_done    <= 1'b0;
+        data_done    <= 1'b0;
+        resp_pending <= 1'b0;
+
+        //------------------------------------------------------
+        // Buffers
+        //------------------------------------------------------
+
+        addr_buffer <= {`ADDR_WIDTH{1'b0}};
+        data_buffer <= {`DATA_WIDTH{1'b0}};
+        strb_buffer <= {`STRB_WIDTH{1'b0}};
+
+        write_addr <= {`ADDR_WIDTH{1'b0}};
+        write_data <= {`DATA_WIDTH{1'b0}};
+        write_strb <= {`STRB_WIDTH{1'b0}};
+
+    end
+    else
+    begin
+
+        //------------------------------------------------------
+        // Default pulse
+        //------------------------------------------------------
+
+        write_accept <= 1'b0; 
+      
+////////////////////////////////////////////////////////
+// Capture Write Address
+////////////////////////////////////////////////////////
+
+if (AWREADY && AWVALID)
+begin
+
+    $display("[%0t] AW Handshake", $time);
+
+    addr_buffer <= AWADDR;
+    addr_done   <= 1'b1;
+    AWREADY     <= 1'b0;
+
+end
+
+////////////////////////////////////////////////////////
+// Capture Write Data
+////////////////////////////////////////////////////////
+
+if (WREADY && WVALID)
+begin
+
+    $display("[%0t] W Handshake", $time);
+
+    data_buffer <= WDATA;
+    strb_buffer <= WSTRB;
+    data_done   <= 1'b1;
+    WREADY      <= 1'b0;
+
+end
+
+////////////////////////////////////////////////////////
+// Transaction Complete
+////////////////////////////////////////////////////////
+
+// Fire when both address and data are available,
+// either from previous cycles or captured in this cycle.
+if ((addr_done || (AWVALID && AWREADY)) &&
+    (data_done || (WVALID && WREADY)) &&
+    !resp_pending)
+begin
+    
+    $display("[%0t] WRITE ACCEPT", $time);
+  
+    //------------------------------------------------------
+    // Forward captured transaction
+    //------------------------------------------------------
+
+    write_addr <= (AWVALID && AWREADY) ? AWADDR : addr_buffer;
+    write_data <= (WVALID && WREADY)  ? WDATA  : data_buffer;
+    write_strb <= (WVALID && WREADY)  ? WSTRB  : strb_buffer;
+
+    //------------------------------------------------------
+    // One-cycle pulse to wrapper
+    //------------------------------------------------------
+
+    write_accept <= 1'b1;
+
+    //------------------------------------------------------
+    // AXI Write Response
+    //------------------------------------------------------
+
+    BRESP  <= `AXI_OKAY;
+    BVALID <= 1'b1;
+
+    resp_pending <= 1'b1;
+
+end
+
+//////////////////////////////////////////////////////////////
+// Response Handshake
+//////////////////////////////////////////////////////////////
+
+if (BVALID && BREADY)
+begin
+
+    $display("[%0t] BREADY Received", $time);
+    //------------------------------------------------------
+    // Complete Transaction
+    //------------------------------------------------------
+
+    BVALID <= 1'b0;
+    BRESP  <= `AXI_OKAY;
+
+    addr_done    <= 1'b0;
+    data_done    <= 1'b0;
+    resp_pending <= 1'b0;
+
+   
+
+    //------------------------------------------------------
+    // Ready for Next Transaction
+    //------------------------------------------------------
+
+    AWREADY <= 1'b1;
+    WREADY  <= 1'b1;
+
+        end
+    end
+end
+endmodule
+
+
+`timescale 1ns/1ps
+`include "axi_pkg.vh"
+
+//////////////////////////////////////////////////////////////////////////////////
+// Project : AXI4-Lite Multi Peripheral Slave
+// Module  : axi_read_controller
+// Author  : Shanmukh Patnala
+//
+// Description:
+// Handles AXI4-Lite Read Address and Read Data channels.
+// Captures the read address, generates a one-cycle read_accept pulse,
+// and returns peripheral read data through the AXI read channel.
+//////////////////////////////////////////////////////////////////////////////////
+
+module axi_read_controller
+(
+    ////////////////////////////////////////////////////////////
+    // Global
+    ////////////////////////////////////////////////////////////
+
+    input  wire                     clk,
+    input  wire                     resetn,
+
+    ////////////////////////////////////////////////////////////
+    // AXI Read Address Channel
+    ////////////////////////////////////////////////////////////
+
+    input  wire [`ADDR_WIDTH-1:0]   ARADDR,
+    input  wire                     ARVALID,
+    output reg                      ARREADY,
+
+    ////////////////////////////////////////////////////////////
+    // Peripheral Read Data
+    ////////////////////////////////////////////////////////////
+
+    input  wire [`DATA_WIDTH-1:0]   read_data_in,
+
+    ////////////////////////////////////////////////////////////
+    // AXI Read Data Channel
+    ////////////////////////////////////////////////////////////
+
+    output reg [`DATA_WIDTH-1:0]    RDATA,
+    output reg [1:0]                RRESP,
+    output reg                      RVALID,
+    input  wire                     RREADY,
+
+    ////////////////////////////////////////////////////////////
+    // Outputs toward Wrapper
+    ////////////////////////////////////////////////////////////
+
+    output reg                      read_accept,
+    output reg [`ADDR_WIDTH-1:0]    read_addr
+);
+
+//////////////////////////////////////////////////////////////
+// Internal Registers
+//////////////////////////////////////////////////////////////
+
+reg [`ADDR_WIDTH-1:0] addr_buffer;
+
+//////////////////////////////////////////////////////////////
+// Transaction Flags
+//////////////////////////////////////////////////////////////
+
+reg addr_done;
+reg resp_pending;
+
+//////////////////////////////////////////////////////////////
+// Optional State Encoding
+//////////////////////////////////////////////////////////////
+
+localparam IDLE = 1'b0;
+localparam RESP = 1'b1;
+
+reg state;
+reg read_wait;
+  
+//////////////////////////////////////////////////////////////
+// Sequential Read Controller
+//////////////////////////////////////////////////////////////
+
+always @(posedge clk or negedge resetn)
+begin
+
+    ////////////////////////////////////////////////////////////
+    // Reset
+    ////////////////////////////////////////////////////////////
+
+    if(!resetn)
+    begin
+
+        //------------------------------------------------------
+        // AXI Outputs
+        //------------------------------------------------------
+
+        ARREADY <= 1'b1;
+
+        RVALID  <= 1'b0;
+        RRESP   <= `AXI_OKAY;
+        RDATA   <= {`DATA_WIDTH{1'b0}};
+
+        read_accept <= 1'b0;
+
+        //------------------------------------------------------
+        // Internal Registers
+        //------------------------------------------------------
+
+        addr_buffer  <= {`ADDR_WIDTH{1'b0}};
+        read_addr    <= {`ADDR_WIDTH{1'b0}};
+
+        addr_done    <= 1'b0;
+        resp_pending <= 1'b0;
+
+        state <= IDLE;
+      
+        read_wait <= 1'b0;
+
+    end
+
+    ////////////////////////////////////////////////////////////
+    // Normal Operation
+    ////////////////////////////////////////////////////////////
+
+    else
+    begin
+
+        //------------------------------------------------------
+        // Default Pulse
+        //------------------------------------------------------
+
+        read_accept <= 1'b0;
+
+        case(state)
+
+        ////////////////////////////////////////////////////////
+        // IDLE
+        ////////////////////////////////////////////////////////
+
+        IDLE:
+        begin
+
+            ARREADY <= 1'b1;
+            RVALID  <= 1'b0;
+
+            //--------------------------------------------------
+            // Capture Read Address
+            //--------------------------------------------------
+
+            if(ARREADY && ARVALID)
+            begin
+
+                addr_buffer <= ARADDR;
+                read_addr   <= ARADDR;
+
+                addr_done <= 1'b1;
+
+                ARREADY <= 1'b0;
+
+                //--------------------------------------------------
+                // One-cycle pulse to Wrapper
+                //--------------------------------------------------
+
+                read_accept <= 1'b1;
+
+                state <= RESP;
+
+            end
+
+        end
+
+        ////////////////////////////////////////////////////////
+        // RESP
+        ////////////////////////////////////////////////////////
+
+       RESP:
+begin
+
+    //--------------------------------------------------
+    // Wait one clock for peripheral read data
+    //--------------------------------------------------
+
+    if(!read_wait)
+    begin
+        read_wait <= 1'b1;
+    end
+    else
+    begin
+
+        RDATA  <= read_data_in;
+        RRESP  <= `AXI_OKAY;
+        RVALID <= 1'b1;
+
+        if(RVALID && RREADY)
+        begin
+            RVALID <= 1'b0;
+
+            ARREADY <= 1'b1;
+
+            addr_done    <= 1'b0;
+            resp_pending <= 1'b0;
+
+            read_wait <= 1'b0;
+
+            state <= IDLE;
+        end
+
+    end
+
+end
+          
+        ////////////////////////////////////////////////////////
+        // Default
+        ////////////////////////////////////////////////////////
+
+        default:
+        begin
+
+            state <= IDLE;
+
+            ARREADY <= 1'b1;
+            RVALID  <= 1'b0;
+            RRESP   <= `AXI_OKAY;
+
+        end
+
+        endcase
+
+    end
+
+end
+
+endmodule  
+
+

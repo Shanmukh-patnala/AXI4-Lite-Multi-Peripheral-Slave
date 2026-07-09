@@ -1,0 +1,152 @@
+//////////////////////////////////////////////////////////////////////////////////
+// Project : AXI4-Lite Peripheral Subsystem
+// Module  : axi_uart
+//////////////////////////////////////////////////////////////////////////////////
+
+module axi_uart
+#(
+    parameter DATA_WIDTH = `DATA_WIDTH
+)
+(
+    ////////////////////////////////////////////////////////////
+    // Inputs
+    ////////////////////////////////////////////////////////////
+
+    input  wire                  clk,
+    input  wire                  resetn,
+
+    input  wire                  write_enable,
+    input  wire                  read_enable,
+
+    input  wire [1:0]            address,
+    input  wire [DATA_WIDTH-1:0] write_data,
+
+    ////////////////////////////////////////////////////////////
+    // Outputs
+    ////////////////////////////////////////////////////////////
+
+    output reg [DATA_WIDTH-1:0] read_data
+);
+
+//////////////////////////////////////////////////////////////
+// UART Registers
+//////////////////////////////////////////////////////////////
+
+reg [DATA_WIDTH-1:0] tx_reg;
+reg [DATA_WIDTH-1:0] rx_reg;
+
+reg uart_enable;
+reg tx_ready;
+
+//////////////////////////////////////////////////////////////
+// Sequential Logic
+//////////////////////////////////////////////////////////////
+
+always @(posedge clk or negedge resetn)
+begin
+
+    if(!resetn)
+    begin
+
+        tx_reg       <= {DATA_WIDTH{1'b0}};
+        rx_reg       <= {DATA_WIDTH{1'b0}};
+
+        uart_enable  <= 1'b0;
+        tx_ready     <= 1'b1;
+
+        read_data    <= {DATA_WIDTH{1'b0}};
+
+    end
+
+    else
+    begin
+
+        //////////////////////////////////////////////////////
+        // Write Registers
+        //////////////////////////////////////////////////////
+
+        if(write_enable)
+        begin
+
+            case(address)
+
+                //--------------------------------------------
+
+                `UART_TX:
+                begin
+                    tx_reg   <= write_data;
+                    tx_ready <= 1'b0;
+                end
+
+                //--------------------------------------------
+
+                `UART_CTRL:
+                begin
+                    uart_enable <= write_data[0];
+                end
+
+                //--------------------------------------------
+
+                default:
+                    ;
+
+            endcase
+
+        end
+
+        //////////////////////////////////////////////////////
+        // Simple TX Complete Model
+        //////////////////////////////////////////////////////
+
+        if(!tx_ready)
+            tx_ready <= 1'b1;
+
+        //////////////////////////////////////////////////////
+        // Read Registers
+        //////////////////////////////////////////////////////
+
+        if(read_enable)
+        begin
+
+            case(address)
+
+                //--------------------------------------------
+
+                `UART_TX:
+
+                    read_data <= tx_reg;
+
+                //--------------------------------------------
+
+                `UART_RX:
+
+                    read_data <= rx_reg;
+
+                //--------------------------------------------
+
+                `UART_STATUS:
+
+                    read_data <= {{(DATA_WIDTH-1){1'b0}},tx_ready};
+
+                //--------------------------------------------
+
+                `UART_CTRL:
+
+                    read_data <= {{(DATA_WIDTH-1){1'b0}},uart_enable};
+
+                //--------------------------------------------
+
+                default:
+
+                    read_data <= {DATA_WIDTH{1'b0}};
+
+            endcase
+
+        end
+
+    end
+
+end
+
+endmodule
+
