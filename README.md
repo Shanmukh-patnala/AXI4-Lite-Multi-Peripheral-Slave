@@ -62,7 +62,7 @@ The complete design was functionally verified using a **self-checking Verilog te
 # Data Flow
 
 <p align="center">
-<img src="diagrams/dataflow.jpeg" width="900">
+<img src="diagrams/dataflow_diagram.jpeg" width="900">
 </p>
 
 ---
@@ -110,7 +110,17 @@ The design has been verified using a self-checking testbench.
 The waveform below demonstrates successful AXI4-Lite write and read transactions across all implemented peripherals.
 
 <p align="center">
-<img src="waveforms/axi_complete_transaction.jpeg" width="950">
+<img src="waveforms/waveform_gpio.jpeg" width="950">
+  
+<img src="waveforms/waveform_ram.jpeg" width="950">
+
+<img src="waveforms/waveform_timer.jpeg" width="950">
+
+<img src="waveforms/waveform_uart.jpeg" width="950">
+
+<img src="waveforms/simulation_summary.jpeg" width="950">
+
+  
 </p>
 
 ---
